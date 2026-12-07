@@ -1,0 +1,7 @@
+{
+  "company": "DemoCo",
+  "email": "demo@example.com",
+  "employees": 80,
+  "budget_usd": 3000,
+  "need": "Automate appointment scheduling for a growing team."
+}

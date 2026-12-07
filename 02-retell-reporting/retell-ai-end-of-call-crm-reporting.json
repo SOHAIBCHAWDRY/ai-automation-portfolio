@@ -1,0 +1,285 @@
+{
+  "name": "Retell AI - End-of-Call CRM Reporting",
+  "nodes": [
+    {
+      "id": "233721b4-7a27-430d-ab3e-29b2bad16691",
+      "name": "End of call report",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -730,
+        -170
+      ],
+      "parameters": {
+        "content": "## END OF CALL REPORT DATA\nRetell call_analyzed → structured report → Google Sheets CRM → Gmail + Slack.\nConfigure sheet, recipients and credentials. Use a verified webhook gateway in production.",
+        "width": 1500,
+        "height": 650,
+        "color": 3
+      },
+      "typeVersion": 1
+    },
+    {
+      "id": "7dc5e928-41ad-4190-be9b-839b9f8228f9",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "position": [
+        -600,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "retell-call-report",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "typeVersion": 2,
+      "webhookId": "8a419a9f-3a91-4dda-9639-d21ccdb8bbd5"
+    },
+    {
+      "id": "34904298-9f75-406c-8f44-45e2417505e8",
+      "name": "Acknowledge",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "position": [
+        -380,
+        0
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { received: true } }}",
+        "options": {}
+      },
+      "typeVersion": 1.4
+    },
+    {
+      "id": "5fb72272-01ad-44d2-b302-ec52bc92ef9e",
+      "name": "Filter and extract call report",
+      "type": "n8n-nodes-base.code",
+      "position": [
+        -150,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const b = $input.first().json.body ?? $input.first().json;\nif (b.event !== 'call_analyzed') return [];\nconst c = b.call ?? {}; if (!c.call_id) throw new Error('Missing call ID');\nconst a = c.call_analysis ?? {}, x = a.custom_analysis_data ?? {};\nconst safe = v => { const s = String(v ?? ''); return /^[=+@\\-]/.test(s) ? \"'\"+s : s; };\nreturn [{json:{call_id:safe(c.call_id),customer_name:safe(x.customer_name ?? x.name),phone:safe(c.from_number),summary:safe(a.call_summary),outcome:safe(x.outcome ?? a.call_successful),sentiment:safe(a.user_sentiment),duration_ms:c.duration_ms ?? 0,ended_at:c.end_timestamp ? new Date(c.end_timestamp).toISOString() : '',custom_analysis:JSON.stringify(x)}}];"
+      },
+      "typeVersion": 2
+    },
+    {
+      "id": "15a61430-29dd-4d40-b14a-bdd66fea2851",
+      "name": "Append or update CRM row",
+      "type": "n8n-nodes-base.googleSheets",
+      "position": [
+        120,
+        0
+      ],
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REPLACE_WITH_SPREADSHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Calls"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "call_id": "={{ $json.call_id }}",
+            "customer_name": "={{ $json.customer_name }}",
+            "phone": "={{ $json.phone }}",
+            "summary": "={{ $json.summary }}",
+            "outcome": "={{ $json.outcome }}",
+            "sentiment": "={{ $json.sentiment }}",
+            "duration_ms": "={{ $json.duration_ms }}",
+            "ended_at": "={{ $json.ended_at }}",
+            "custom_analysis": "={{ $json.custom_analysis }}"
+          },
+          "matchingColumns": [
+            "call_id"
+          ],
+          "schema": [
+            {
+              "id": "call_id",
+              "displayName": "call_id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "customer_name",
+              "displayName": "customer_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "phone",
+              "displayName": "phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "summary",
+              "displayName": "summary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "outcome",
+              "displayName": "outcome",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "sentiment",
+              "displayName": "sentiment",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "duration_ms",
+              "displayName": "duration_ms",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "ended_at",
+              "displayName": "ended_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "custom_analysis",
+              "displayName": "custom_analysis",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "typeVersion": 4.6
+    },
+    {
+      "id": "1881ea8f-aecd-45eb-a08c-0089ce0eff3c",
+      "name": "Send client email",
+      "type": "n8n-nodes-base.gmail",
+      "position": [
+        400,
+        -90
+      ],
+      "parameters": {
+        "sendTo": "REPLACE_WITH_CLIENT_EMAIL",
+        "subject": "New inbound call report",
+        "emailType": "text",
+        "message": "={{ 'Retell call processed. Call ID: ' + $('Filter and extract call report').item.json.call_id + '\\nOutcome: ' + $('Filter and extract call report').item.json.outcome }}",
+        "options": {}
+      },
+      "typeVersion": 2.1
+    },
+    {
+      "id": "15d0b76a-8714-4826-8ae9-653c3f30887a",
+      "name": "Send team Slack message",
+      "type": "n8n-nodes-base.slack",
+      "position": [
+        400,
+        150
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "post",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REPLACE_WITH_CHANNEL_ID"
+        },
+        "text": "={{ 'Retell call processed. Call ID: ' + $('Filter and extract call report').item.json.call_id + '\\nOutcome: ' + $('Filter and extract call report').item.json.outcome }}",
+        "otherOptions": {}
+      },
+      "typeVersion": 2.3
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Acknowledge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Acknowledge": {
+      "main": [
+        [
+          {
+            "node": "Filter and extract call report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter and extract call report": {
+      "main": [
+        [
+          {
+            "node": "Append or update CRM row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append or update CRM row": {
+      "main": [
+        [
+          {
+            "node": "Send client email",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Send team Slack message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

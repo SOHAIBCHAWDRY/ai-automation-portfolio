@@ -1,0 +1,176 @@
+{
+  "name": "RAG Knowledge Assistant - Document Ingestion and Indexing",
+  "nodes": [
+    {
+      "id": "f1f67df4-2474-4165-aab7-a909fc31eb36",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "rag-ingest",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "519121bd-904e-4530-9f8e-dc3f480930c0"
+    },
+    {
+      "id": "28ab81ca-c15a-4a14-9db1-c622582b9fdd",
+      "name": "Chunk document",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const b=$json.body; if(typeof b.text!=='string'||!b.text.trim()||b.text.length>50000||typeof b.source!=='string'||!Number.isSafeInteger(b.document_id)||b.document_id<1||b.document_id>1000000)throw Error('Provide text, source and numeric document_id 1..1000000'); const chunks=[]; for(let i=0;i<b.text.length;i+=800)chunks.push(b.text.slice(i,i+1000)); return [{json:{chunks,source:b.source,document_id:b.document_id}}];"
+      }
+    },
+    {
+      "id": "515258c5-56dd-40a9-a5a5-51d5b12ccc20",
+      "name": "Embed",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/embeddings",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({model:\"text-embedding-3-small\",input:$json.chunks}) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000
+    },
+    {
+      "id": "32a0a036-1f74-484f-82c3-539bfbf05a73",
+      "name": "Build points",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const c=$('Chunk document').first().json; return [{json:{points:$json.data.map(v=>({id:c.document_id*1000+v.index,vector:v.embedding,payload:{text:c.chunks[v.index],source:c.source,chunk:v.index,document_id:c.document_id}}))}}];"
+      }
+    },
+    {
+      "id": "b8e3a396-4785-4f77-927c-b2acac7f2474",
+      "name": "Store vectors",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        960,
+        0
+      ],
+      "parameters": {
+        "method": "PUT",
+        "url": "https://REPLACE_QDRANT_HOST/collections/knowledge/points?wait=true",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000
+    },
+    {
+      "id": "6413dac9-b0ce-4035-bffc-9ca8fe6e54c0",
+      "name": "Respond",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        1200,
+        0
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Chunk document",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chunk document": {
+      "main": [
+        [
+          {
+            "node": "Embed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embed": {
+      "main": [
+        [
+          {
+            "node": "Build points",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build points": {
+      "main": [
+        [
+          {
+            "node": "Store vectors",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Store vectors": {
+      "main": [
+        [
+          {
+            "node": "Respond",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}
