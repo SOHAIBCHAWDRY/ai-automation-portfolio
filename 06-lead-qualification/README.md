@@ -1,7 +1,5 @@
 # AI Lead Qualification Engine
 
-Independent portfolio demo template, not a claim of paid client delivery.
-
 ## Workflow files
 - [ai-lead-qualification-engine.json](ai-lead-qualification-engine.json)
 
@@ -11,5 +9,3 @@ Validates inbound data, assesses service fit using AI, then applies transparent 
 ## Run locally
 Import `ai-lead-qualification-engine.json` into n8n. Select Header Auth credentials on the webhook (your own secret header) and each external HTTP node (for OpenAI use Authorization: Bearer YOUR_KEY). Use the test webhook URL and send sample-input.json as POST JSON with the configured secret header. Activate only after testing.
 
-## Limitations
-No live n8n or API execution has been performed. Configure credentials, access controls, retention, and an error workflow before production. HTTP failures stop execution after retries. Never commit keys or real customer data.
