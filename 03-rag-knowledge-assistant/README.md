@@ -1,6 +1,5 @@
 # RAG Knowledge Assistant
 
-Independent demo template. Two workflows: ingestion and retrieval. Uses overlapping text chunks, OpenAI embeddings, Qdrant vector search, grounded generation and citation ID validation.
 
 ## Workflow files
 - [rag-document-ingestion-and-indexing.json](rag-document-ingestion-and-indexing.json)
@@ -16,7 +15,3 @@ Query: authenticated webhook → embed question → top-5 cosine similarity sear
 3. POST sample-ingest.json, then sample-query.json to their respective test webhooks using your secret header.
 4. Check that the result cites Demo policy. Ask an unrelated question and verify abstention.
 
-## Limitations
-Text input only; PDF extraction is not implemented. Single shared collection, not tenant-isolated. Re-ingestion overwrites matching chunk IDs but does not delete stale trailing chunks; delete old document points before replacing shorter content. Citation IDs are validated, not semantic entailment. Similarity threshold requires calibration. No live API or n8n execution performed. Add rate limits, access controls and monitoring before deployment.
-
-References: https://api.qdrant.tech/api-reference/search/query-points/ and https://api.qdrant.tech/api-reference/points/upsert-points
